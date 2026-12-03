@@ -15,7 +15,7 @@ Run from the repo root (or the Storybook folder), and allow the command up to 10
 node <skill-dir>/scripts/run.mjs [<story ID or title prefix>] [--dir <Storybook folder>]
 ```
 
-The argument is the story the browser opens on (`example/Button`, `example-button--primary`); without it Storybook opens its first story. The user can then move to any other story and comment there too, so one session can cover several components. It reuses a Storybook already serving the addon on port 6006 (`--port <n>` for another), or starts the project's own Storybook and stops it once the user has sent.
+The argument is the story the browser opens on (`example/Button`, `example-button--primary`); without it Storybook opens its first story. The user can then move to any other story and comment there too, so one session can cover several components. It reuses this project's Storybook when it already serves the addon on port 6006 or one of the next ports (`--port <n>` to start the search elsewhere), or starts the project's own Storybook and stops it once the user has sent.
 
 ## Output
 

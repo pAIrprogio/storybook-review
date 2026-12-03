@@ -1,7 +1,8 @@
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
+import { pingSchema } from "./annotation.schema";
 
 /**
  * Where the CLI finds the project's Storybook and how to run Storybook with
@@ -148,4 +149,33 @@ function binOf(manifest: unknown): string | null {
 	if (typeof bin !== "object" || bin === null) return null;
 	const named = Reflect.get(bin, "storybook");
 	return typeof named === "string" ? named : null;
+}
+
+/**
+ * Whether a review ping comes from this project's Storybook: same protocol,
+ * same config folder (symlinks resolved). An older addon's text ping, or
+ * another project's, is not.
+ *
+ * @example
+ * isProjectPing({ protocol: "storybook-review/2", configDir: "/repo/.storybook" }, { dir: "/repo", configPath: "/repo/.storybook/main.ts" }); // true
+ * isProjectPing({ protocol: "storybook-review/2", configDir: "/other/.storybook" }, { dir: "/repo", configPath: "/repo/.storybook/main.ts" }); // false
+ */
+export function isProjectPing(
+	ping: unknown,
+	project: StorybookProject,
+): boolean {
+	const parsed = pingSchema.safeParse(ping);
+	if (!parsed.success) return false;
+	return (
+		canonicalPath(parsed.data.configDir) ===
+		canonicalPath(dirname(project.configPath))
+	);
+}
+
+function canonicalPath(path: string): string {
+	try {
+		return realpathSync(resolve(path));
+	} catch {
+		return resolve(path);
+	}
 }

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	detectPackageManager,
 	findStorybookProject,
+	isProjectPing,
 } from "./storybook-project";
 
 let root = "";
@@ -102,5 +103,71 @@ describe("detectPackageManager", () => {
 
 		// Then
 		expect(manager).toBe("pnpm");
+	});
+});
+
+describe("isProjectPing", () => {
+	const ping = (configDir: string) => ({
+		protocol: "storybook-review/2",
+		configDir,
+	});
+	const projectIn = (dir: string) => ({
+		dir: join(root, dir),
+		configPath: join(root, dir, ".storybook", "main.ts"),
+	});
+
+	test("given a ping from the project's own Storybook, when checking, then it matches", async () => {
+		// Given
+		await storybookIn("web");
+
+		// When
+		const matches = isProjectPing(
+			ping(join(root, "web", ".storybook")),
+			projectIn("web"),
+		);
+
+		// Then
+		expect(matches).toBe(true);
+	});
+
+	test("given a ping from another project's Storybook, when checking, then it does not match", async () => {
+		// Given
+		await storybookIn("web");
+		await storybookIn("other");
+
+		// When
+		const matches = isProjectPing(
+			ping(join(root, "other", ".storybook")),
+			projectIn("web"),
+		);
+
+		// Then
+		expect(matches).toBe(false);
+	});
+
+	test("given a ping through a symlinked folder, when checking, then it matches", async () => {
+		// Given
+		await storybookIn("web");
+		await symlink(join(root, "web"), join(root, "link"));
+
+		// When
+		const matches = isProjectPing(
+			ping(join(root, "link", ".storybook")),
+			projectIn("web"),
+		);
+
+		// Then
+		expect(matches).toBe(true);
+	});
+
+	test("given an older addon's text ping, when checking, then it does not match", async () => {
+		// Given
+		await storybookIn("web");
+
+		// When
+		const matches = isProjectPing("storybook-review/1", projectIn("web"));
+
+		// Then
+		expect(matches).toBe(false);
 	});
 });

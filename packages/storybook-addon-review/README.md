@@ -31,7 +31,7 @@ Requires **Storybook 10 or 11** and **Node 22+** (or **Bun**).
 
 ## How it works
 
-- **Lifecycle:** Reuses a Storybook already serving the addon, or starts the project's Storybook (with Bun in Bun projects, Node otherwise) and stops it after **Send**.
+- **Lifecycle:** Reuses the project's Storybook when it already serves the addon (never another project's), or starts the project's Storybook (with Bun in Bun projects, Node otherwise) and stops it after **Send**.
 - **Long sessions:** If you take longer than 8 minutes, the session prints `PENDING <id>` so the agent resumes waiting with `--wait <id>`.
 - **Zero noise:** The Review panel and toolbar button only appear in tabs opened by a review session ([ADR 0003](./docs/adr/0003-ui-only-while-an-agent-listens.md)).
 - **Screenshots:** If the [browser extension](../storybook-review-extension) is installed, each comment's screenshot is saved as `comment-<n>.png` and printed in the agent's output. Without it, a notice in the panel points to the install steps and comments go out without screenshots.

@@ -37,7 +37,6 @@ import { join, relative, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import {
-	REVIEW_PING,
 	REVIEW_QUERY_PARAM,
 	REVIEW_ROUTE,
 	type AnnotationResult,
@@ -50,6 +49,7 @@ import { commentNumbers, formatResult } from "./format-result";
 import {
 	detectPackageManager,
 	findStorybookProject,
+	isProjectPing,
 	type StorybookProject,
 	storybookCommand,
 } from "./storybook-project";
@@ -311,12 +311,13 @@ async function ensureStorybook(
 		port < preferredPort + PORTS_TRIED;
 		port += 1
 	) {
-		if (await servesReview(port)) return { port, pid: null };
+		// Another project's Storybook may run the addon too: skip its port.
+		if (await servesProject(port, project)) return { port, pid: null };
 		if (!(await isPortBusy(port)))
 			return { port, pid: await startStorybook(port, project, dir) };
 	}
 	throw new Error(
-		`no free port and no Storybook with the review addon between ${preferredPort} and ${preferredPort + PORTS_TRIED - 1}`,
+		`no free port and no Storybook of this project with the review addon between ${preferredPort} and ${preferredPort + PORTS_TRIED - 1}`,
 	);
 }
 
@@ -365,7 +366,7 @@ async function startStorybook(
 	// answers without them for a while runs without the addon.
 	let missedPings = 0;
 	while (Date.now() < bootDeadline) {
-		if (await servesReview(port)) return pid;
+		if (await servesProject(port, project)) return pid;
 		if (!isAlive(pid)) {
 			throw new Error(`Storybook exited while starting; its log is ${logPath}`);
 		}
@@ -384,12 +385,15 @@ async function startStorybook(
 	);
 }
 
-async function servesReview(port: number): Promise<boolean> {
+async function servesProject(
+	port: number,
+	project: StorybookProject,
+): Promise<boolean> {
 	try {
 		const response = await fetch(`${baseUrl(port)}${REVIEW_ROUTE}/ping`, {
 			signal: AbortSignal.timeout(2_000),
 		});
-		return response.ok && (await response.text()) === REVIEW_PING;
+		return response.ok && isProjectPing(await response.json(), project);
 	} catch {
 		return false;
 	}

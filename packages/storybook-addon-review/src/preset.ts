@@ -1,7 +1,9 @@
-import type { Middleware, ServerApp } from "storybook/internal/types";
+import { resolve } from "node:path";
+import type { Middleware, Options, ServerApp } from "storybook/internal/types";
 import {
 	type AnnotationResult,
-	REVIEW_PING,
+	type Ping,
+	REVIEW_PROTOCOL,
 	REVIEW_ROUTE,
 	resultRequestSchema,
 	screenshotRequestSchema,
@@ -64,7 +66,7 @@ export const previewAnnotations = (
  * middleware. Every route answers only loopback clients.
  *
  * @example
- * // GET  /__storybook-review/ping                 → "storybook-review/1"
+ * // GET  /__storybook-review/ping                 → {"protocol":"storybook-review/2","configDir":"/repo/.storybook"}
  * // POST /__storybook-review/session {id, token}  → 204 (the CLI)
  * // GET  /__storybook-review/session?id&token     → {"status":"open"} | 404
  * // POST /__storybook-review/result {id, token, result} → 204 | 409 if sent
@@ -72,8 +74,18 @@ export const previewAnnotations = (
  * // POST /__storybook-review/screenshot {id, token, shotId, dataUrl} → 204 (the manager)
  * // GET  /__storybook-review/screenshot?id&token&shot → 200 image/png | 404 (the CLI)
  */
-export const experimental_devServer = (app: ServerApp): ServerApp => {
-	app.get(`${REVIEW_ROUTE}/ping`, localOnly(handlePing));
+export const experimental_devServer = (
+	app: ServerApp,
+	options: Pick<Options, "configDir">,
+): ServerApp => {
+	const ping: Ping = {
+		protocol: REVIEW_PROTOCOL,
+		configDir: resolve(options.configDir),
+	};
+	app.get(
+		`${REVIEW_ROUTE}/ping`,
+		localOnly((_req, res) => replyJson(res, ping)),
+	);
 	app.post(`${REVIEW_ROUTE}/session`, localOnly(handleOpenSession));
 	app.get(`${REVIEW_ROUTE}/session`, localOnly(handleSessionStatus));
 	app.post(`${REVIEW_ROUTE}/result`, localOnly(handleSendResult));
@@ -81,11 +93,6 @@ export const experimental_devServer = (app: ServerApp): ServerApp => {
 	app.post(`${REVIEW_ROUTE}/screenshot`, localOnly(handleSaveScreenshot));
 	app.get(`${REVIEW_ROUTE}/screenshot`, localOnly(handleReadScreenshot));
 	return app;
-};
-
-const handlePing: Middleware = (_req, res) => {
-	res.setHeader("Content-Type", "text/plain");
-	res.end(REVIEW_PING);
 };
 
 const handleOpenSession: Middleware = async (req, res) => {

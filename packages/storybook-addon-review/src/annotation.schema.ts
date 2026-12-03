@@ -24,8 +24,8 @@ export const REVIEW_ROUTE = "/__storybook-review";
  */
 export const REVIEW_QUERY_PARAM = "review";
 
-/** The value `GET <REVIEW_ROUTE>/ping` answers, so the CLI knows the addon runs. */
-export const REVIEW_PING = "storybook-review/1";
+/** The protocol `GET <REVIEW_ROUTE>/ping` names, so the CLI knows the addon runs. */
+export const REVIEW_PROTOCOL = "storybook-review/2";
 
 /**
  * The global the canvas overlay sets in the preview iframe, `{ dispose }`,
@@ -264,3 +264,17 @@ export function parseSessionParam(param: string | null): SessionKey | null {
 	const parsed = sessionKeySchema.safeParse({ id, token });
 	return parsed.success ? parsed.data : null;
 }
+
+/**
+ * What `GET <REVIEW_ROUTE>/ping` answers: the protocol and the Storybook's
+ * config folder, so the CLI reuses only a Storybook of its own project.
+ *
+ * @example
+ * pingSchema.parse({ protocol: "storybook-review/2", configDir: "/repo/apps/web/.storybook" });
+ */
+export const pingSchema = z.object({
+	protocol: z.literal(REVIEW_PROTOCOL),
+	configDir: z.string(),
+});
+
+export type Ping = z.infer<typeof pingSchema>;
