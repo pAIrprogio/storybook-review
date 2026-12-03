@@ -1,6 +1,6 @@
 {
   "name": "storybook-review",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Review Storybook stories in your browser and hand the comments to your harness.",
   "author": { "name": "pairprog.io" },
   "license": "MIT"
