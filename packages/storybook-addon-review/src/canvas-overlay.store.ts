@@ -71,6 +71,7 @@ export function installCanvasOverlay(): () => void {
 	const shadow = host.attachShadow({ mode: "open" });
 	shadow.innerHTML = OVERLAY_HTML;
 	document.body.append(host);
+	const topLayer = keepOnTop(host);
 	const part = (name: string): HTMLElement => {
 		const element = shadow.querySelector<HTMLElement>(`[data-part="${name}"]`);
 		if (element === null) throw new Error(`Overlay part ${name} is missing`);
@@ -157,6 +158,7 @@ export function installCanvasOverlay(): () => void {
 
 	const onStoryRendered = (storyId: string) => {
 		renderedStoryId = storyId;
+		topLayer.sync();
 		renderPins();
 	};
 
@@ -259,6 +261,7 @@ export function installCanvasOverlay(): () => void {
 
 	const dispose = () => {
 		cancelAnimationFrame(frame);
+		topLayer.stop();
 		window.removeEventListener("keydown", onKeyDown, true);
 		channel.off(REVIEW_EVENTS.canvasState, onCanvasState);
 		channel.off(REVIEW_EVENTS.captureStory, onCaptureStory);
@@ -268,6 +271,85 @@ export function installCanvasOverlay(): () => void {
 	};
 	Reflect.set(window, OVERLAY_GLOBAL, { dispose });
 	return dispose;
+}
+
+/**
+ * Keep the overlay above the story's top-layer elements (`showModal()`
+ * dialogs, popovers), which no z-index can cover. The overlay is a manual
+ * popover, shown again whenever another one opens so it is the last, topmost
+ * entry. While a modal dialog or a light-dismiss popover is open, it also
+ * moves inside it: outside, a modal makes it inert and a pick would close the
+ * popover. Without the Popover API, it stays a plain element at the end of
+ * `<body>`. Top-layer elements inside a shadow root are not seen.
+ *
+ * @example
+ * const topLayer = keepOnTop(host);
+ * topLayer.sync(); // after the story re-renders
+ * topLayer.stop(); // listeners gone
+ */
+function keepOnTop(host: HTMLElement): { sync: () => void; stop: () => void } {
+	if (typeof host.showPopover !== "function") {
+		return { sync: () => {}, stop: () => {} };
+	}
+	host.popover = "manual";
+	// Most recently opened last; DOM order for what was open before us.
+	let opened: Element[] = [...document.querySelectorAll(":modal, :popover-open")]
+		.filter((element) => element !== host);
+
+	const isOpen = (element: Element) =>
+		element.isConnected && element.matches(":modal, :popover-open");
+	// Elements the overlay must be inside to stay usable while they are open.
+	const isCaging = (element: Element) =>
+		element.matches(":modal") ||
+		(element.matches(":popover-open") &&
+			element.getAttribute("popover") !== "manual");
+
+	const sync = () => {
+		opened = opened.filter(isOpen);
+		const parent = opened.findLast(isCaging) ?? document.body;
+		if (host.matches(":popover-open")) host.hidePopover();
+		if (host.parentElement !== parent) parent.append(host);
+		host.showPopover();
+	};
+
+	let isQueued = false;
+	const queueSync = () => {
+		if (isQueued) return;
+		isQueued = true;
+		queueMicrotask(() => {
+			isQueued = false;
+			sync();
+		});
+	};
+	const noteOpened = (element: Element) => {
+		opened = opened.filter((item) => item !== element);
+		if (isOpen(element)) opened.push(element);
+		queueSync();
+	};
+
+	// Popovers and (recent browsers) dialogs fire `toggle`; the `open`
+	// attribute covers dialogs in older browsers.
+	const onToggle = (event: Event) => {
+		if (event.target instanceof Element && event.target !== host)
+			noteOpened(event.target);
+	};
+	const observer = new MutationObserver((records) => {
+		for (const record of records)
+			if (record.target instanceof HTMLDialogElement) noteOpened(record.target);
+	});
+	document.addEventListener("toggle", onToggle, true);
+	observer.observe(document.body, {
+		subtree: true,
+		attributes: true,
+		attributeFilter: ["open"],
+	});
+	sync();
+
+	const stop = () => {
+		document.removeEventListener("toggle", onToggle, true);
+		observer.disconnect();
+	};
+	return { sync, stop };
 }
 
 function isDisposable(value: unknown): value is { dispose: () => void } {
@@ -380,6 +462,8 @@ const OVERLAY_HTML = `
 <style>
 	:host {
 		position: absolute; inset: 0 auto auto 0; width: 0; height: 0; z-index: 2147483647;
+		/* Undo the popover defaults: the host is only an anchor at the page origin. */
+		margin: 0; padding: 0; border: 0; background: transparent; overflow: visible;
 		--ab-color-accent: #029cfd; --ab-color-accent-fg: #fff; --ab-color-accent-subtle: rgb(2 156 253 / 0.35); --ab-color-focus: #0071c2;
 		--ab-color-fg: #2e3438; --ab-color-border: hsl(212 50% 30% / 0.15); --ab-color-surface-raised: #fff;
 		--ab-shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.18);
@@ -424,7 +508,14 @@ const OVERLAY_HTML = `
 		border: var(--ab-border-width) solid var(--ab-color-border);
 		background: var(--ab-color-surface-raised); color: var(--ab-color-fg); box-shadow: var(--ab-shadow-overlay);
 		font: var(--ab-font-weight-medium) var(--ab-text-xs) / 1.5 var(--ab-font-sans);
+		text-align: center; text-wrap: balance;
+		/* Out of the way after a few seconds, so it never covers what the user
+		   wants to pick. It restarts each time picking shows the layer again. */
+		animation: banner-leave 300ms ease-in 2.5s forwards;
+		@media (prefers-reduced-motion: reduce) { animation-name: banner-fade; }
 	}
+	@keyframes banner-leave { to { opacity: 0; translate: 50% calc(-100% - var(--ab-space-2)); visibility: hidden; } }
+	@keyframes banner-fade { to { opacity: 0; visibility: hidden; } }
 </style>
 <div class="pins" data-part="pins"></div>
 <div class="pick" data-part="pick" hidden>
@@ -440,10 +531,3 @@ function isPickShortcut(event: KeyboardEvent): boolean {
 	const primary = isMac ? event.metaKey : event.ctrlKey;
 	return primary && event.shiftKey && !event.altKey && event.code === "KeyC";
 }
-		text-align: center; text-wrap: balance;
-		/* Out of the way after a few seconds, so it never covers what the user
-		   wants to pick. It restarts each time picking shows the layer again. */
-		animation: banner-leave 300ms ease-in 2.5s forwards;
-		@media (prefers-reduced-motion: reduce) { animation-name: banner-fade; }
-	@keyframes banner-leave { to { opacity: 0; translate: 50% calc(-100% - var(--ab-space-2)); visibility: hidden; } }
-	@keyframes banner-fade { to { opacity: 0; visibility: hidden; } }
