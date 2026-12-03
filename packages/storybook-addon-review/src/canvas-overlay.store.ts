@@ -440,3 +440,10 @@ function isPickShortcut(event: KeyboardEvent): boolean {
 	const primary = isMac ? event.metaKey : event.ctrlKey;
 	return primary && event.shiftKey && !event.altKey && event.code === "KeyC";
 }
+		text-align: center; text-wrap: balance;
+		/* Out of the way after a few seconds, so it never covers what the user
+		   wants to pick. It restarts each time picking shows the layer again. */
+		animation: banner-leave 300ms ease-in 2.5s forwards;
+		@media (prefers-reduced-motion: reduce) { animation-name: banner-fade; }
+	@keyframes banner-leave { to { opacity: 0; translate: 50% calc(-100% - var(--ab-space-2)); visibility: hidden; } }
+	@keyframes banner-fade { to { opacity: 0; visibility: hidden; } }
