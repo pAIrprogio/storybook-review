@@ -8,6 +8,7 @@
  * bun run build.ts
  */
 import { rm } from "node:fs/promises";
+import type { BunPlugin } from "bun";
 
 const STORYBOOK_PROVIDED = [
 	"storybook",
@@ -17,6 +18,21 @@ const STORYBOOK_PROVIDED = [
 	"react-dom",
 	"react-dom/*",
 ];
+
+/**
+ * Storybook 11 types `styled` only on `storybook/theming/emotion`, which
+ * Storybook 10 lacks. Both versions map `storybook/theming` to the same
+ * manager global, so emit that.
+ */
+const themingForStorybook10: BunPlugin = {
+	name: "storybook-theming-emotion",
+	setup(build) {
+		build.onResolve({ filter: /^storybook\/theming\/emotion$/ }, () => ({
+			path: "storybook/theming",
+			external: true,
+		}));
+	},
+};
 
 await rm("dist", { recursive: true, force: true });
 
@@ -44,6 +60,7 @@ const builds = await Promise.all([
 		// Classic JSX: the manager provides `react` but not `react/jsx-runtime`.
 		tsconfig: "tsconfig.manager.json",
 		define: { "process.env.NODE_ENV": '"production"' },
+		plugins: [themingForStorybook10],
 	}),
 ]);
 

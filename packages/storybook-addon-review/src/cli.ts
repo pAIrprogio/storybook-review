@@ -340,7 +340,6 @@ async function startStorybook(
 		"dev",
 		"-p",
 		String(port),
-		"--no-open",
 		"--ci",
 		"--exact-port",
 		"--no-version-updates",

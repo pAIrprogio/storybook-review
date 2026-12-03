@@ -66,8 +66,7 @@ if (session !== null) {
 	// Start with the sidebar and the Review panel shown, so the user can
 	// comment and move between stories at once.
 	addons.setConfig({
-		showNav: true,
-		showPanel: true,
+		layout: { showNav: true, showPanel: true },
 		selectedPanel: REVIEW_PANEL_ID,
 	});
 	addons.register(REVIEW_ADDON_ID, (api) => register(api, session));

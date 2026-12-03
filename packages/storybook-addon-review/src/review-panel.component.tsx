@@ -1,9 +1,10 @@
 // The manager bundles this file with the classic JSX transform
 // (`React.createElement`), so `React` must be in scope as a value.
 import * as React from "react";
-import { Button } from "storybook/internal/components";
+import { Button, ToggleButton } from "storybook/internal/components";
 import { type API, useStorybookState } from "storybook/manager-api";
-import { styled } from "storybook/theming";
+// Built as `storybook/theming`, which Storybook 10 and 11 both map to this.
+import { styled } from "storybook/theming/emotion";
 import type { Annotation, AnnotationResult } from "./annotation.schema";
 import {
 	groupByStory,
@@ -75,18 +76,19 @@ export function ReviewPanel({
 							: `${currentStory.title} › ${currentStory.name}`}
 					</span>
 					<Actions>
-						<Button size="small" variant="outline" onClick={onCommentOnStory}>
+						<Button ariaLabel={false} size="small" variant="outline" onClick={onCommentOnStory}>
 							Comment on story
 						</Button>
-						<Button
+						<ToggleButton
 							size="small"
 							variant={state.picking ? "solid" : "outline"}
-							active={state.picking}
+							pressed={state.picking}
+							ariaLabel={false}
 							onClick={onTogglePicking}
-							title={pickShortcutLabel}
+							tooltip={pickShortcutLabel}
 						>
 							{state.picking ? "Picking… (Esc)" : "Pick element or region"}
-						</Button>
+						</ToggleButton>
 					</Actions>
 				</Heading>
 				{draft?.kind === "new" ? (
@@ -119,7 +121,7 @@ export function ReviewPanel({
 				<Section key={group.story.id} aria-label={storyLabel(group.story)}>
 					<Heading>
 						<span>{storyLabel(group.story)}</span>
-						<Button
+						<Button ariaLabel={false}
 							size="small"
 							variant="ghost"
 							onClick={() => api.selectStory(group.story.id)}
@@ -242,7 +244,7 @@ function CommentItem({ annotation, pin, state, store }: CommentItemProps) {
 					<>
 						<Text>{annotation.text}</Text>
 						<Actions>
-							<Button
+							<Button ariaLabel={false}
 								size="small"
 								variant="ghost"
 								onClick={() =>
@@ -254,7 +256,7 @@ function CommentItem({ annotation, pin, state, store }: CommentItemProps) {
 							>
 								Edit
 							</Button>
-							<Button
+							<Button ariaLabel={false}
 								size="small"
 								variant="ghost"
 								onClick={() =>
@@ -314,10 +316,10 @@ function Composer({
 			/>
 			<Actions>
 				<Hint>⌘/Ctrl+Enter to save · Esc to cancel</Hint>
-				<Button size="small" variant="ghost" onClick={onCancel}>
+				<Button ariaLabel={false} size="small" variant="ghost" onClick={onCancel}>
 					Cancel
 				</Button>
-				<Button
+				<Button ariaLabel={false}
 					size="small"
 					variant="solid"
 					disabled={text.trim() === ""}
@@ -388,7 +390,7 @@ function SendArea({
 				</Notice>
 			) : null}
 			<Actions>
-				<Button
+				<Button ariaLabel={false}
 					size="small"
 					variant="ghost"
 					disabled={!isSendable}
@@ -396,7 +398,7 @@ function SendArea({
 				>
 					Discard and close
 				</Button>
-				<Button
+				<Button ariaLabel={false}
 					size="medium"
 					variant="solid"
 					disabled={!isSendable}

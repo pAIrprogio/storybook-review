@@ -24,7 +24,7 @@ The Review UI only appears in tabs opened by the CLI, so regular Storybook sessi
 
 ### 2. Add the Storybook addon
 
-Requires **Storybook 10** and **Node 22+** (or **Bun**).
+Requires **Storybook 10 or 11** and **Node 22+** (or **Bun**).
 
 ```bash
 npm install -D @pairprog/storybook-addon-review

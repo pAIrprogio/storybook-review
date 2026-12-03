@@ -18,7 +18,7 @@ Install the [`storybook-review`](https://github.com/pAIrprogio/storybook-review)
 
 ## Manual Storybook setup
 
-Requires **Storybook 10** and **Node 22+** (or **Bun**).
+Requires **Storybook 10 or 11** and **Node 22+** (or **Bun**).
 
 1. Install the package in your Storybook workspace:
    ```bash
